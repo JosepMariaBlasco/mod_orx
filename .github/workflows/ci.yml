@@ -28,7 +28,7 @@ jobs:
 
       - name: Install ooRexx, Apache and RexxHTTP
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/oorexx.deb" \
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/oorexx.deb" \
                "$OOREXX_FILES/oorexx-5.3.0-$OOREXX_REV.ubuntu2404.x86_64.deb/download"
           sudo apt-get update -qq
           sudo apt-get install -y -qq "$RUNNER_TEMP/oorexx.deb" apache2 apache2-dev
@@ -81,7 +81,7 @@ jobs:
 
       - name: Install ooRexx
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/oorexx.dmg" \
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/oorexx.dmg" \
                "$OOREXX_FILES/oorexx-5.3.0-$OOREXX_REV.macos.arm64.x86_64.dmg/download"
           hdiutil attach -nobrowse -readonly -mountpoint /Volumes/oorexx "$RUNNER_TEMP/oorexx.dmg"
           echo "::notice title=The dmg::$(find /Volumes/oorexx -maxdepth 3 | head -60 | awk '{ printf "%s%%0A", $0 }')"
