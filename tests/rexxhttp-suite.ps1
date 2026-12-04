@@ -56,6 +56,7 @@ $fixtures = ('hola multi qs check setck readck setckopts badck ' +
     'envpool enc ' +
     'urlprobe urlnobar urlremap ' +
     'crlfhdr crlfrdr crlfck ' +
+    'errkeep errauth errauthlate errtwice ' +
     'errthenfail chunkecho methodbody ctnorm ctnormsp ctnormqm ctnormws argopt arroutopt headwrap nrdy'
     ) -split ' '
 # On Windows a disk path in Apache's configuration names its drive: Apache
