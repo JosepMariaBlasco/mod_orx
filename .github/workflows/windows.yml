@@ -1,5 +1,5 @@
 # mod_orx on Windows: build it with MSVC against Apache Lounge's Apache and
-# the ooRexx installer's API, and run tests/windows.ps1 (Apache with mod_orx,
+# ooRexx's API (main/trunk built from SVN), and run tests/windows.ps1 (Apache with mod_orx,
 # serving Rexx CGI programs) and tests/modrexx.ps1 (the mod_rexx layer).
 # Windows 10 1803 or Server 2019 at least.
 
@@ -17,26 +17,38 @@ on:
       - 'tests/modrexx.ps1'
       - 'tests/modrexx/**'
       - '.github/workflows/windows.yml'
+      - '.github/workflows/oorexx-windows.yml'
   workflow_dispatch:
-
-env:
-  OOREXX_FILES: https://sourceforge.net/projects/oorexx/files/oorexx/5.3.0beta
-  OOREXX_REV: "13807"
+    inputs:
+      oorexx_rev:
+        description: ooRexx main/trunk revision to build (empty for the newest)
+        type: string
+        default: ''
 
 jobs:
+  # ooRexx: main/trunk built from SVN, nothing pinned (oorexx-windows.yml).
+  oorexx:
+    uses: ./.github/workflows/oorexx-windows.yml
+    with:
+      rev: ${{ inputs.oorexx_rev || '' }}
+
   windows:
+    needs: oorexx
     name: Windows Server 2022, Apache Lounge
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
 
-      - name: ooRexx, extracted from the installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-windows
+          path: ${{ runner.temp }}\oorexx
+
+      - name: ooRexx, main/trunk built from SVN
         shell: pwsh
         run: |
           $oo = "$env:RUNNER_TEMP\oorexx"
-          curl.exe -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$env:RUNNER_TEMP\oorexx.exe" "$env:OOREXX_FILES/oorexx-5.3.0-$env:OOREXX_REV.windows.x86_64.exe/download"
-          7z x -y "-o$oo" "$env:RUNNER_TEMP\oorexx.exe" | Out-Null
           "OOREXX=$oo" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           # Starts rxapi, outside the job mod_orx puts its host in.
           $v = (& "$oo\rexx.exe" -v | Select-Object -First 1)

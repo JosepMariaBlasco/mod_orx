@@ -7,10 +7,17 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      oorexx_rev:
+        description: ooRexx main/trunk revision to build (empty for the newest)
+        type: string
+        default: ''
 
+# ooRexx is main/trunk at its newest revision, built from SVN by
+# tests/setup-oorexx.sh: nothing is pinned (the family's rule since
+# 7 Dec 2026). Started by hand, a run can ask for one revision.
 env:
-  OOREXX_FILES: https://sourceforge.net/projects/oorexx/files/oorexx/5.3.0beta
-  OOREXX_REV: "13807"
+  OOREXX_REV: ${{ inputs.oorexx_rev }}
 
 jobs:
   linux:
@@ -26,12 +33,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install ooRexx, Apache and RexxHTTP
+      - name: ooRexx, main/trunk from SVN
+        run: tests/setup-oorexx.sh
+
+      - name: Install Apache and RexxHTTP
         run: |
-          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/oorexx.deb" \
-               "$OOREXX_FILES/oorexx-5.3.0-$OOREXX_REV.ubuntu2404.x86_64.deb/download"
           sudo apt-get update -qq
-          sudo apt-get install -y -qq "$RUNNER_TEMP/oorexx.deb" apache2 apache2-dev
+          sudo apt-get install -y -qq apache2 apache2-dev
           sudo a2enmod cgid actions
           rexx -v
           curl -sSfL -o "$RUNNER_TEMP/rexxhttp.zip" https://rexx.epbcn.com/rexxhttp/rexxhttp-latest.zip
@@ -79,24 +87,8 @@ jobs:
           brew install httpd
           echo "APXS=$(brew --prefix)/bin/apxs" >> "$GITHUB_ENV"
 
-      - name: Install ooRexx
-        run: |
-          curl -sSfL --retry 5 --retry-all-errors --retry-delay 10 -o "$RUNNER_TEMP/oorexx.dmg" \
-               "$OOREXX_FILES/oorexx-5.3.0-$OOREXX_REV.macos.arm64.x86_64.dmg/download"
-          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/oorexx "$RUNNER_TEMP/oorexx.dmg"
-          echo "::notice title=The dmg::$(find /Volumes/oorexx -maxdepth 3 | head -60 | awk '{ printf "%s%%0A", $0 }')"
-          # The dmg holds a folder, oorexx5, to be dragged to Applications.
-          sudo cp -R /Volumes/oorexx/oorexx5 /Applications/
-          O=/Applications/oorexx5
-          echo "::notice title=oorexx5::$(find $O -maxdepth 2 -not -name '*.cls' -not -name '*.rex' -not -name '*.xs*' -not -name '*.dtd' | head -60 | awk '{ printf "%s%%0A", $0 }')"
-          rexx=$(find $O -name rexx -type f -perm -u+x 2>/dev/null | head -1)
-          hdr=$(find $O -name oorexxapi.h 2>/dev/null | head -1)
-          lib=$(find $O \( -name 'librexx.dylib' -o -name 'librexx.*.dylib' \) 2>/dev/null | head -3 | tr '\n' ' ')
-          ver=$([ -n "$rexx" ] && "$rexx" -v 2>&1 | head -2 | awk '{ printf "%s%%0A", $0 }')
-          echo "::notice title=ooRexx found::rexx: $rexx%0Aheader: $hdr%0Alibraries: $lib%0A$ver"
-          [ -n "$rexx" ] && [ -n "$hdr" ] || { echo "::error title=ooRexx::rexx or oorexxapi.h not found"; exit 1; }
-          echo "PATH=$(dirname "$rexx"):$PATH" >> "$GITHUB_ENV"
-          echo "OOREXX_PREFIX=$(dirname "$(dirname "$hdr")")" >> "$GITHUB_ENV"
+      - name: ooRexx, main/trunk from SVN
+        run: tests/setup-oorexx.sh
 
       - name: Build
         run: |

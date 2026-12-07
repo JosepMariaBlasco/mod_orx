@@ -1,0 +1,125 @@
+# ooRexx for the Windows jobs: main/trunk built from SVN with MSVC and
+# installed (cmake --install) into the flat layout the ooRexx installer
+# gives, which build.cmd and the tests expect: rexx.exe and the DLLs side by
+# side, the headers and import libraries in api\. Handed over as the
+# artifact "oorexx-windows"; the caller unpacks it into %RUNNER_TEMP%\oorexx.
+#
+# No revision is pinned (the family's rule since 7 Dec 2026, while ooRexx
+# 5.3.0 is in alpha): the newest revision of main/trunk, unless the caller
+# asks for one. Adapted from Rexx Skills' oorexx-windows-ci (rexx-skills
+# 9f1d3bf): the sources come from Linux (the Windows runners have no svn),
+# the build gets its revision with -DORX_BLD_LVL (an export would build as
+# r0, and the Rexx Parser that comes with ooRexx refuses to load on r0).
+
+name: ooRexx for Windows (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      rev:
+        description: main/trunk revision, or empty for the newest
+        type: string
+        default: ''
+      runner:
+        description: The Windows image to build on (the same as the jobs that use it)
+        type: string
+        default: windows-2022
+    outputs:
+      rev:
+        description: The revision built
+        value: ${{ jobs.sources.outputs.rev }}
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    name: ooRexx sources (SVN)
+    runs-on: ubuntu-latest
+    # Debian's packages: ubuntu.com's archives cannot always be reached from
+    # the runners.
+    container: debian:bookworm
+    timeout-minutes: 20
+    outputs:
+      rev: ${{ steps.export.outputs.rev }}
+    env:
+      REV: ${{ inputs.rev }}
+      SVN: https://svn.code.sf.net/p/oorexx/code-0/main/trunk
+    steps:
+      - name: svn
+        run: |
+          for try in 1 2 3; do
+            timeout 300 apt-get update -qq > /dev/null &&
+              timeout 300 apt-get install -y -qq subversion ca-certificates > /dev/null && break
+            sleep 20
+          done
+          svn --version --quiet
+      - name: Export main/trunk
+        id: export
+        shell: bash
+        run: |
+          set -euo pipefail
+          try() { local n=1; until "$@"; do [ $n -lt 5 ] || return 1; sleep $((n * 10)); n=$((n + 1)); done; }
+          [ -z "$REV" ] || [ "$REV" = HEAD ] && REV=$(try svn info "$SVN" --show-item last-changed-revision)
+          [[ $REV =~ ^[0-9]+$ ]] || { echo "bad revision: $REV"; exit 1; }
+          LVL=$(try svn info -r "$REV" "$SVN" --show-item last-changed-revision)
+          echo "revision $REV, build level $LVL"
+          try svn export -q -r "$REV" "$SVN" src/oorexx
+          echo "$LVL" > src/level.txt
+          tar -C src -czf oorexx-src.tar.gz .
+          echo "rev=$LVL" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-src
+          path: oorexx-src.tar.gz
+          retention-days: 1
+
+  build:
+    name: ooRexx r${{ needs.sources.outputs.rev }} (MSVC)
+    needs: sources
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oorexx-src
+      - name: Unpack
+        shell: bash
+        run: |
+          # a short path, as in Rexx Skills' oorexx-windows-ci
+          d=${RUNNER_TEMP:0:1}
+          echo "W=$d:\\w" >> "$GITHUB_ENV"; W=/${d,,}/w; echo "WB=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W" && tar -C "$W" -xzf oorexx-src.tar.gz && ls "$W"
+      - name: Build and install (MSVC, Ninja)
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VSDIR=%%i
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          set /p LVL=<%W%\level.txt
+          set GEN=Ninja
+          where ninja >nul 2>&1 || set GEN=NMake Makefiles
+          mkdir %W%\build && cd /d %W%\build || exit /b 1
+          cmake -G "%GEN%" -DCMAKE_BUILD_TYPE=Release -DBUILD_DOCS=OFF -DORX_BLD_LVL=%LVL% -DCMAKE_INSTALL_PREFIX=%W%\oorexx ..\oorexx > cmake.log 2>&1
+          if errorlevel 1 ( type cmake.log & exit /b 1 )
+          cmake --build . > make.log 2>&1
+          if errorlevel 1 ( powershell -Command "Get-Content make.log -Tail 80" & exit /b 1 )
+          cmake --install . > install.log 2>&1
+          if errorlevel 1 ( type install.log & exit /b 1 )
+          %W%\oorexx\rexx.exe -v
+      - name: The layout build.cmd expects
+        shell: bash
+        run: |
+          O="$WB/oorexx"
+          for f in rexx.exe api/oorexxapi.h api/rexx.lib api/rexxapi.lib; do
+            [ -f "$O/$f" ] || { echo "::error title=ooRexx install::$f is not in the installed tree"; ls -R "$O" | head -80; exit 1; }
+          done
+          v=$("$O/rexx.exe" -v | head -1)
+          echo "::notice title=ooRexx::$v, main/trunk built from SVN"
+          echo "ooRexx: $v, main/trunk built from SVN" >> "$GITHUB_STEP_SUMMARY"
+          # rxapi started by rexx.exe -v must not keep files open for the upload
+          taskkill //F //IM rxapi.exe > /dev/null 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oorexx-windows
+          path: ${{ env.W }}\oorexx
+          retention-days: 1
