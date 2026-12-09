@@ -39,12 +39,21 @@ foreach ($f in 'HTTP.Request.cls', 'HTTP.Response.cls', 'HTTP.OutputStream.cls',
                'RexxHTTP.rex') {
     Copy-Item "$src\$f" "$deploy\$f" -Force
 }
+# The test adapter of RexxHTTP's neutral invocation contract (since
+# 9 Dec 2026), next to the processor, as the runner deploys it.
+if (Test-Path "$fx\neutral-adapter") {
+    Copy-Item "$fx\neutral-adapter" "$deploy\neutral-adapter.rex" -Force
+}
 if ($Handler -eq 'cgi') {
-    # mod_cgi runs the processor through its shebang: the interpreter's path.
-    $p = "$deploy\RexxHTTP.rex"
-    $t = [IO.File]::ReadAllText($p)
-    $t = $t -replace '^#![^\n]*', ('#!' + ($OoRexx -replace '\\', '/') + '/rexx.exe')
-    [IO.File]::WriteAllText($p, $t)
+    # mod_cgi runs the processor (and the test adapter) through its
+    # shebang: the interpreter's path.
+    foreach ($n in 'RexxHTTP.rex', 'neutral-adapter.rex') {
+        $p = "$deploy\$n"
+        if (-not (Test-Path $p)) { continue }
+        $t = [IO.File]::ReadAllText($p)
+        $t = $t -replace '^#![^\n]*', ('#!' + ($OoRexx -replace '\\', '/') + '/rexx.exe')
+        [IO.File]::WriteAllText($p, $t)
+    }
 }
 
 # The fixtures, in the runner's whitelist order, with its SetEnv lines.
