@@ -118,7 +118,7 @@ file type for Oryx, the internal product name of what became ooRexx.
 Requirements:
 
 - Apache 2.4 with `apxs` (Debian/Ubuntu: `apache2-dev`);
-- ooRexx 5.3.0 (r13807 or later; the CI builds main/trunk at its newest
+- ooRexx 5.3.0 (r13934 or later; the CI builds main/trunk at its newest
   revision from SVN, `tests/setup-oorexx.sh`) with its API
   headers: the `APACHE` environment of native programs is a `.CommandHandler`,
   new in 5.3.0, and it is written with the THROW instruction, as the tests are
