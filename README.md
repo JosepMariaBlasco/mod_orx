@@ -263,6 +263,54 @@ read; one that fails to load (a syntax error, say) stops the host, with the
 error, its file and its line in the error log, and the host is not
 restarted.
 
+### RexxHTTP on mod_orx
+
+[RexxHTTP](https://github.com/JosepMariaBlasco/RexxHTTP) runs on mod_orx
+unchanged. A standard RexxHTTP installation (its manual's, or the one
+RexxHTTP for Education's installers make) dispatches every rexxlet through
+one URL, `Action RexxHTTP /cgi-bin/RexxHTTP.rex`, which Apache runs as a
+CGI. To move it to mod_orx, give that one URL to `oorexx-cgi` and leave
+everything else as it is:
+
+```apache
+LoadModule orx_module modules/mod_orx.so
+
+<Location "/cgi-bin/RexxHTTP.rex">
+    SetHandler oorexx-cgi
+</Location>
+
+# Optional, and the larger part of the gain (see above): RexxHTTP's four
+# classes, from the directory RexxHTTP.rex was deployed to.
+OoRexxPreload /usr/lib/cgi-bin/HTTP.Request.cls  /usr/lib/cgi-bin/HTTP.Response.cls \
+              /usr/lib/cgi-bin/HTTP.OutputStream.cls /usr/lib/cgi-bin/HTTP.Cookie.cls
+```
+
+On Debian and Ubuntu, put the `LoadModule` line in
+`/etc/apache2/mods-available/orx.load` and the rest in `orx.conf` next to it,
+and `a2enmod orx`; `a2dismod orx` goes back to the CGI. The `<Location>`
+overrides the handler that `ScriptAlias /cgi-bin/` sets, so the CGI
+configuration stays in place and mod_cgid can stay loaded for other
+programs. Requested directly, `/cgi-bin/RexxHTTP.rex` still answers 404, as
+under the CGI.
+
+Measured on RexxHTTP for Education 2026.12.10 under Ubuntu 24.04 (Apache
+2.4.58, event MPM, ooRexx r13857, two cores, `ab -c 4`):
+
+- Every page of the site (39 URLs: rexxlets, Markdown pages, the source
+  viewers) answers with the same status, headers and body as under mod_cgid,
+  with and without `OoRexxPreload`, and an empty error.log. Two differences,
+  neither of them an error: the responses carry `Content-Length` instead of
+  being chunked, and the ids of the highlighted code blocks (`rx1`, `rx2`…)
+  keep counting from one request to the next in the same host process. The
+  Rexx Parser's highlighter keeps that counter in `.environment`, which a
+  host process keeps between phases (see the next section); the ids remain
+  unique and consistent within each page.
+- A minimal rexxlet: about 180 requests per second under mod_cgid, 430
+  under mod_orx, 770 with the four classes preloaded.
+
+RexxHTTP's own suite is run this way, with the handler swapped by
+`tests/rexxhttp-suite.sh` (see [Testing](#testing)).
+
 ### What a host process keeps between phases: `.environment`
 
 Every phase runs in a new interpreter instance, so its `.local`, its
