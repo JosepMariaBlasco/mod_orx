@@ -237,13 +237,15 @@ OoRexxPreload /srv/rexxhttp/HTTP.Request.cls /srv/rexxhttp/HTTP.Response.cls \
               /srv/rexxhttp/HTTP.OutputStream.cls /srv/rexxhttp/HTTP.Cookie.cls
 ```
 
-For RexxHTTP this is most of the cost of a request: loading its four classes
-takes about 4.6 ms per instance, and 0.34 ms when they are preloaded. (The
-anchor itself, which every host process now keeps even without
+How much it saves depends on the package. A package of 4,000 methods,
+required by a RexxHTTP rexxlet, adds about 40 ms to every request;
+preloaded, it adds about 2.5 ms. RexxHTTP's four classes are cheap
+either way: a program that requires them takes about 1.5 ms per request,
+against 1.4 ms for one that requires nothing, with or without
+`OoRexxPreload` (ooRexx r13923, two cores, sequential requests, 10 December
+2026). (The anchor itself, which every host process keeps even without
 `OoRexxPreload`, already makes a RexxHTTP page cheaper: from about 7.3 to
-about 4.0 ms on the suite's test page, sequential requests.) A
-RexxHTTP page served by `oorexx-cgi` went from about 190–270 to about 870
-requests per second (two cores, `ab -c 4`).
+about 4.0 ms on the suite's test page, sequential requests.)
 
 What is shared, and what is not:
 
@@ -279,7 +281,7 @@ LoadModule orx_module modules/mod_orx.so
     SetHandler oorexx-cgi
 </Location>
 
-# Optional, and the larger part of the gain (see above): RexxHTTP's four
+# Optional, and with little to gain today (see above): RexxHTTP's four
 # classes, from the directory RexxHTTP.rex was deployed to.
 OoRexxPreload /usr/lib/cgi-bin/HTTP.Request.cls  /usr/lib/cgi-bin/HTTP.Response.cls \
               /usr/lib/cgi-bin/HTTP.OutputStream.cls /usr/lib/cgi-bin/HTTP.Cookie.cls
@@ -305,8 +307,10 @@ Measured on RexxHTTP for Education 2026.12.10 under Ubuntu 24.04 (Apache
   Rexx Parser's highlighter keeps that counter in `.environment`, which a
   host process keeps between phases (see the next section); the ids remain
   unique and consistent within each page.
-- A minimal rexxlet: about 180 requests per second under mod_cgid, 430
-  under mod_orx, 770 with the four classes preloaded.
+- A minimal rexxlet (measured again on 10 December 2026, with ooRexx
+  r13923 and RexxHTTP for Education 2026.12.10 installed cleanly): about
+  140 requests per second under mod_cgid, and about 800 under mod_orx, with
+  or without the four classes preloaded.
 
 RexxHTTP's own suite is run this way, with the handler swapped by
 `tests/rexxhttp-suite.sh` (see [Testing](#testing)).
