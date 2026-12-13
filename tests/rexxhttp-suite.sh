@@ -69,7 +69,8 @@ echo "== Running the suite"
 OUT=$(mktemp)
 (cd "$REXXHTTP/tests" && PATH="framework:http:$PATH" rexx http/RexxHTTP.testGroup) > "$OUT" 2>&1
 tail -8 "$OUT"
-LINES=$(wc -l < /var/log/apache2/error.log)
+# tr: BSD's wc (macOS) pads the count with blanks.
+LINES=$(wc -l < /var/log/apache2/error.log | tr -d ' ')
 echo "== error.log: $LINES line(s)"
 # Its first lines, if any, to see why without the log file.
 head -5 /var/log/apache2/error.log | sed 's/^/  log: /'
