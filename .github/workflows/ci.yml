@@ -74,7 +74,7 @@ jobs:
         run: tests/ci-summary.sh "Linux ${{ matrix.mpm }}"
 
   macos:
-    name: macOS, build and tests/standalone.sh
+    name: macOS, build, tests/standalone.sh and the RexxHTTP suite
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -114,6 +114,19 @@ jobs:
           tests/ci-run.sh "macOS standalone event" tests/standalone.sh event
           tests/ci-run.sh "macOS standalone prefork" tests/standalone.sh prefork
           tests/ci-run.sh "macOS start-hold" tests/start-hold.sh
+
+      # RexxHTTP's suite through mod_orx, as on Linux: Homebrew's httpd is
+      # given Debian's layout, which the suite and RexxHTTP's runner expect.
+      # Apache runs as root on port 80, its children as _www, so the host goes
+      # to /usr/local/bin as well (_www cannot reach $HOME).
+      - name: RexxHTTP suite through mod_orx
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/rexxhttp.zip" https://rexx.epbcn.com/rexxhttp/rexxhttp-latest.zip
+          mkdir -p "$RUNNER_TEMP/rexxhttp"
+          unzip -q "$RUNNER_TEMP/rexxhttp.zip" -d "$RUNNER_TEMP/rexxhttp"
+          sudo install -m 755 build/oorexx-host /usr/local/bin/oorexx-host
+          sudo -E tests/macos-debian-layout.sh
+          sudo -E tests/ci-run.sh "macOS RexxHTTP suite" tests/rexxhttp-suite.sh "$RUNNER_TEMP/rexxhttp"
 
       - name: The mod_rexx layer builds (not required yet)
         continue-on-error: true

@@ -15,6 +15,8 @@
 #
 # Requirements: Debian/Ubuntu Apache (a2enmod & co.), ooRexx, mod_orx and
 # oorexx-host installed (make install), a RexxHTTP checkout, run as root.
+# On macOS, Homebrew's httpd with Debian's layout (tests/macos-debian-layout.sh,
+# for CI).
 #
 #   tests/rexxhttp-suite.sh /path/to/rexxhttp
 #
@@ -37,7 +39,9 @@ a2enmod cgid actions >/dev/null
 (cd "$REXXHTTP" && rexx tests/http/RunHTTPTests.rex --setup-only </dev/null)
 
 echo "== Swapping mod_cgid for mod_orx"
-sed -i 's/AddHandler cgi-script \.rex/AddHandler oorexx-cgi .rex/; s/^ScriptAlias /Alias /' "$CONF"
+# sed -i, without its argument: GNU's and BSD's (macOS) take it differently.
+sed 's/AddHandler cgi-script \.rex/AddHandler oorexx-cgi .rex/; s/^ScriptAlias /Alias /' "$CONF" > "$CONF.new"
+cat "$CONF.new" > "$CONF" && rm -f "$CONF.new"
 cat > /etc/apache2/mods-available/orx.load <<EOF
 LoadModule orx_module $(apxs -q LIBEXECDIR)/mod_orx.so
 EOF
