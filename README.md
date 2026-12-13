@@ -295,6 +295,19 @@ configuration stays in place and mod_cgid can stay loaded for other
 programs. Requested directly, `/cgi-bin/RexxHTTP.rex` still answers 404, as
 under the CGI.
 
+Unlike mod_cgi, mod_orx runs a script only where `Options ExecCGI` is on,
+`ScriptAlias` or not. Debian's and Ubuntu's `cgi-bin` has it; the
+`httpd.conf` that comes with Apache itself, which Apache Lounge's builds for
+Windows and Homebrew's `httpd` install, gives `cgi-bin` `Options None`, and
+every request then answers 403. There, turn it on for the directory that
+holds `RexxHTTP.rex`:
+
+```apache
+<Directory "C:/Apache24/cgi-bin">
+    Options +ExecCGI
+</Directory>
+```
+
 Measured on RexxHTTP for Education 2026.12.10 under Ubuntu 24.04 (Apache
 2.4.58, event MPM, ooRexx r13857, two cores, `ab -c 4`):
 
