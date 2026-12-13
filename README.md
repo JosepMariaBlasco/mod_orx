@@ -324,6 +324,12 @@ Measured on RexxHTTP for Education 2026.12.10 under Ubuntu 24.04 (Apache
   r13923 and RexxHTTP for Education 2026.12.10 installed cleanly): about
   140 requests per second under mod_cgid, and about 800 under mod_orx, with
   or without the four classes preloaded.
+- The same, on 13 December 2026, on another machine of the same size (RexxHTTP
+  for Education installed cleanly by its Linux installer, with and without
+  `--mod-orx`): about 185 requests per second under mod_cgid and about 950
+  under mod_orx, with ooRexx r14005 and with r13934 alike. The ooRexx
+  revision changes nothing measurable; the absolute figures depend on the
+  machine, and mod_orx stays about five times faster.
 
 RexxHTTP's own suite is run this way, with the handler swapped by
 `tests/rexxhttp-suite.sh` (see [Testing](#testing)).
