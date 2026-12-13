@@ -77,7 +77,7 @@ head -5 /var/log/apache2/error.log | sed 's/^/  log: /'
 # Green: the suite ran (it prints its counts), 0 failures, 0 errors, and an
 # empty error.log.
 RAN=$(grep -c 'Tests ran:' "$OUT")
-BAD=$(grep -E '^(Failures|Errors): +[1-9]' "$OUT" | wc -l)
+BAD=$(grep -c -E '^(Failures|Errors): +[1-9]' "$OUT" || true)
 rm -f "$OUT"
 if [ "$RAN" -ge 1 ] && [ "$BAD" = 0 ] && [ "$LINES" = 0 ]; then exit 0; fi
 # Not green: what the host's side looks like now.
